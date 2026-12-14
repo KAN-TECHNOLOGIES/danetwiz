@@ -36,7 +36,8 @@ DANET WIZ discovers the devices on a network you control, remembers them over ti
 16. [Security notes](#security-notes)
 17. [Troubleshooting](#troubleshooting)
 18. [Changelog](#changelog)
-19. [About](#about)
+19. [License](#license)
+20. [About](#about)
 
 ## Features
 
@@ -453,6 +454,7 @@ DANET/
 ├── requirements.txt
 ├── VERSION
 ├── CHANGELOG.md
+├── LICENSE
 └── kan_logo.png
 ```
 
@@ -480,6 +482,10 @@ DANET/
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release history.
+
+## License
+
+Released under the [MIT License](LICENSE). Copyright (c) 2026 Kan Technologies. The software is provided as is, without warranty; you are responsible for using it only on networks you are authorised to assess.
 
 ## About
 
