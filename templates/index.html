@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>DANET WIZ 1.1.0 - Network Intelligence</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="{{ url_for('static', filename='logo.png') }}" alt="DANET WIZ" class="logo">
+      DANET WIZ
+      <span class="sub">NETWORK INTELLIGENCE</span>
+    </div>
+    <div style="display:flex;align-items:center;gap:14px"><a href="/dashboard" style="color:#e7c52b;text-decoration:none;font-size:11px;letter-spacing:2px">COMMAND CENTRE ↗</a><div class="timer" id="timer">00:00.000</div></div>
+  </header>
+
+  <main class="grid">
+    <section class="panel console" id="consolePanel">
+      <img src="{{ url_for('static', filename='logo.png') }}" alt="" class="console-bg">
+      <div class="scanline" id="scanline"></div>
+      <div class="panel-head">
+        <span>scan log</span>
+        <div class="head-actions">
+          <button id="stopBtn" class="stop" disabled>STOP</button>
+          <button id="scanBtn">RUN SCAN</button>
+        </div>
+      </div>
+      <pre id="logs"></pre>
+    </section>
+
+    <section class="panel chat">
+      <div class="panel-head"><span>ask danet wiz</span><span class="voice-status" id="voiceStatus" aria-live="polite">VOICE INITIALISING</span></div>
+      <div id="chatLog" class="chat-log"></div>
+      <form id="chatForm" class="chat-form">
+        <button type="button" id="micBtn" title="Voice input">🎤</button>
+        <input id="chatInput" autocomplete="off"
+               placeholder="ask DANET WIZ: security report, devices, DNS, or start scanning">
+        <button type="submit" id="sendBtn">SEND</button>
+      </form>
+    </section>
+  </main>
+
+
+  <div class="danet-toast-stack" id="danetToastStack" aria-live="polite" aria-atomic="false"></div>
+  <div class="command-overlay" id="commandApproval" aria-hidden="true">
+    <section class="command-dialog" role="dialog" aria-modal="true" aria-labelledby="commandDialogTitle">
+      <div class="command-dialog-top"><div class="command-icon">⌘</div><div><span class="command-kicker">DANET / EXECUTION GATE</span><h2 id="commandDialogTitle">Approve command</h2></div><button type="button" class="command-close" id="commandClose" aria-label="Close approval window">×</button></div>
+      <p class="command-description">Review the exact command before it runs on this DANET host. You can edit the command before approval.</p>
+      <label class="command-label" for="commandEditor">COMMAND PREVIEW</label>
+      <textarea id="commandEditor" class="command-editor" spellcheck="false" rows="5"></textarea>
+      <div class="command-meta"><span><i></i> Runs as the DANET server account</span><span>60-second limit</span><span>No automatic root access</span></div>
+      <div class="command-warning"><b>Check before executing</b><span>Commands can change files, services, or network settings. Only approve commands you understand and intend to run.</span></div>
+      <div class="command-dialog-actions"><button type="button" class="command-cancel" id="commandCancel">Cancel</button><button type="button" class="command-approve" id="commandApprove"><span>✓</span> Approve &amp; execute</button></div>
+    </section>
+  </div>
+
+  <div id="danetSpeaker" class="danet-speaker" aria-live="polite" aria-label="DANET WIZ is speaking">
+    <span class="speaker-rings"></span>
+    <img src="{{ url_for('static', filename='logo.png') }}" alt="DANET WIZ">
+    <small>DANET SPEAKING</small>
+  </div>
+
+  <audio id="sfx-scan" src="{{ url_for('static', filename='audio/scan-loop.mp3') }}" loop preload="auto"></audio>
+  <audio id="sfx-beep" src="{{ url_for('static', filename='audio/beep.mp3') }}" preload="auto"></audio>
+  <audio id="sfx-done" src="{{ url_for('static', filename='audio/complete.mp3') }}" preload="auto"></audio>
+
+  <script>
+    const logs = document.getElementById("logs");
+    const scanBtn = document.getElementById("scanBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const chatLog = document.getElementById("chatLog");
+    const chatForm = document.getElementById("chatForm");
+    const chatInput = document.getElementById("chatInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const micBtn = document.getElementById("micBtn");
+    const scanline = document.getElementById("scanline");
+    const timerEl = document.getElementById("timer");
+    const sfxScan = document.getElementById("sfx-scan");
+    const sfxBeep = document.getElementById("sfx-beep");
+    const sfxDone = document.getElementById("sfx-done");
+
+    let currentScanId = null;
+    let currentES = null;
+    let chatAbort = null;
+    let chatInFlight = false;
+    let timerHandle = null;
+    let timerStart = 0;
+    let selectedMaleVoice = null;
+    let speechQueue = [];
+    let speechActive = false;
+    let speechUnlockRequested = false;
+    const voiceSupported = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+    const voiceStatus = document.getElementById("voiceStatus");
+    const toastStack = document.getElementById("danetToastStack");
+    let pendingApprovalToken = null;
+    let approvalResolver = null;
+    function showToast(message, kind="info", duration=4200) {
+      const toast=document.createElement("div"); toast.className=`danet-toast ${kind}`;
+      const mark=document.createElement("span"); mark.className="toast-mark"; mark.textContent=kind==="success"?"✓":kind==="error"?"!":"i";
+      const copy=document.createElement("span"); copy.className="toast-copy"; copy.textContent=message;
+      const close=document.createElement("button"); close.type="button"; close.className="toast-close"; close.textContent="×"; close.setAttribute("aria-label","Dismiss notification"); close.onclick=()=>toast.remove();
+      toast.append(mark,copy,close); toastStack.appendChild(toast);
+      requestAnimationFrame(()=>toast.classList.add("show"));
+      window.setTimeout(()=>{toast.classList.remove("show");window.setTimeout(()=>toast.remove(),260)},duration);
+    }
+    function openCommandApproval(command, token) {
+      const overlay=document.getElementById("commandApproval");
+      document.getElementById("commandEditor").value=command||"";
+      pendingApprovalToken=token;
+      overlay.classList.add("open"); overlay.setAttribute("aria-hidden","false");
+      document.body.classList.add("dialog-open");
+      setTimeout(()=>document.getElementById("commandEditor").focus(),80);
+      return new Promise(resolve=>{approvalResolver=resolve});
+    }
+    function closeCommandApproval(approved) {
+      const overlay=document.getElementById("commandApproval");
+      overlay.classList.remove("open"); overlay.setAttribute("aria-hidden","true");
+      document.body.classList.remove("dialog-open");
+      const result=approved?{approved:true,token:pendingApprovalToken,command:document.getElementById("commandEditor").value.trim()}:{approved:false};
+      pendingApprovalToken=null;
+      if(approvalResolver){approvalResolver(result);approvalResolver=null;}
+    }
+    document.getElementById("commandApprove").addEventListener("click",()=>{
+      const command=document.getElementById("commandEditor").value.trim();
+      if(!command){showToast("Enter a command to approve.","error");return;}
+      closeCommandApproval(true);
+    });
+    ["commandCancel","commandClose"].forEach(id=>document.getElementById(id).addEventListener("click",()=>closeCommandApproval(false)));
+    document.getElementById("commandApproval").addEventListener("click",e=>{if(e.target.id==="commandApproval")closeCommandApproval(false)});
+    document.addEventListener("keydown",e=>{if(e.key==="Escape"&&document.getElementById("commandApproval").classList.contains("open"))closeCommandApproval(false)});
+
+    function chooseBanetVoice() {
+      if (!voiceSupported) {
+        voiceStatus.textContent = "VOICE NOT SUPPORTED";
+        return;
+      }
+      const voices = window.speechSynthesis.getVoices();
+      const english = voices.filter(v => /^en([-_]|$)/i.test(v.lang || ""));
+      const pool = english.length ? english : voices;
+      const deepHints = /deep|bass|low|baritone|daniel|george|guy|fred/i;
+      const maleHints = /male|david|mark|daniel|james|george|guy|aaron|fred|alex|tom|microsoft.*(david|guy)|google.*(uk english male)/i;
+      selectedMaleVoice = pool.find(v => deepHints.test(v.name || "")) || pool.find(v => maleHints.test(v.name || "")) || null;
+      if (!speechActive && !speechQueue.length) voiceStatus.textContent = selectedMaleVoice ? "DEEP VOICE READY" : "VOICE READY · DEFAULT VOICE";
+    }
+
+    function unlockBanetSpeech() {
+      if (!voiceSupported || speechUnlockRequested) return;
+      speechUnlockRequested = true;
+      try { window.speechSynthesis.resume(); } catch (_) {}
+    }
+
+    function nextSpeechChunk() {
+      if (!voiceSupported || speechActive || !speechQueue.length) {
+        if (!speechQueue.length && !speechActive) voiceStatus.textContent = selectedMaleVoice ? "DEEP VOICE READY" : "VOICE READY · DEFAULT VOICE";
+        return;
+      }
+      const chunk = speechQueue.shift();
+      const utterance = new SpeechSynthesisUtterance(chunk);
+      if (selectedMaleVoice) utterance.voice = selectedMaleVoice;
+      utterance.lang = selectedMaleVoice?.lang || "en-US";
+      utterance.rate = 0.9;
+      utterance.pitch = 0.55;
+      utterance.onstart = () => { speechActive = true; voiceStatus.textContent = "DANET WIZ IS SPEAKING"; document.getElementById("danetSpeaker")?.classList.add("speaking"); };
+      utterance.onend = () => { speechActive = false; document.getElementById("danetSpeaker")?.classList.remove("speaking"); nextSpeechChunk(); };
+      utterance.onerror = (event) => {
+        speechActive = false;
+        document.getElementById("danetSpeaker")?.classList.remove("speaking");
+        if (event.error !== "canceled" && event.error !== "interrupted") voiceStatus.textContent = "VOICE PLAYBACK ERROR";
+        nextSpeechChunk();
+      };
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function speakBanet(text) {
+      if (!text || text === "..." || !voiceSupported) return;
+      const clean = String(text)
+        .replace(/```[\s\S]*?```/g, " code omitted ")
+        .replace(/https?:\/\/\S+/g, " link ")
+        .replace(/\b(?:https?|www)\S*/gi, " link ")
+        .replace(/[•*_#`]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!clean) return;
+      window.speechSynthesis.cancel();
+      document.getElementById("danetSpeaker")?.classList.remove("speaking");
+      speechQueue = [];
+      speechActive = false;
+      const parts = clean.match(/.{1,220}(?:\s|$)/g) || [clean];
+      speechQueue = parts.map(part => part.trim()).filter(Boolean);
+      voiceStatus.textContent = "PREPARING VOICE";
+      window.setTimeout(nextSpeechChunk, 80);
+    }
+
+    if (voiceSupported) {
+      chooseBanetVoice();
+      window.speechSynthesis.onvoiceschanged = chooseBanetVoice;
+      window.setTimeout(chooseBanetVoice, 500);
+    } else {
+      voiceStatus.textContent = "VOICE NOT SUPPORTED";
+    }
+
+    function appendLog(msg) {
+      logs.textContent += `> ${msg}\n`;
+      logs.scrollTop = logs.scrollHeight;
+    }
+
+    function appendChat(role, text) {
+      const line = document.createElement("div");
+      line.className = "msg " + role;
+      line.textContent = text;
+      chatLog.appendChild(line);
+      chatLog.scrollTop = chatLog.scrollHeight;
+      if (role === "ai" && text !== "...") speakBanet(text);
+      return line;
+    }
+
+    function playBeep() {
+      const b = sfxBeep.cloneNode();
+      b.volume = 0.4;
+      b.play().catch(() => {});
+    }
+
+    function startScanVisuals() {
+      scanline.classList.add("active");
+      sfxScan.volume = 0.25;
+      sfxScan.currentTime = 0;
+      sfxScan.play().catch(() => {});
+    }
+
+    function stopScanVisuals() {
+      scanline.classList.remove("active");
+      try { sfxScan.pause(); sfxScan.currentTime = 0; } catch (e) {}
+    }
+
+    function fmtTimer(ms) {
+      const total = Math.max(0, ms);
+      const m = Math.floor(total / 60000);
+      const s = Math.floor((total % 60000) / 1000);
+      const milli = Math.floor(total % 1000);
+      return String(m).padStart(2, "0") + ":" +
+             String(s).padStart(2, "0") + "." +
+             String(milli).padStart(3, "0");
+    }
+
+    function startTimer() {
+      stopTimer();
+      timerStart = performance.now();
+      timerEl.textContent = "00:00.000";
+      timerHandle = setInterval(() => {
+        timerEl.textContent = fmtTimer(performance.now() - timerStart);
+      }, 50);
+    }
+
+    function stopTimer() {
+      if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+    }
+
+    function setScanning(on) {
+      scanBtn.disabled = on;
+      stopBtn.disabled = !on;
+    }
+
+    function startScan() {
+      if (currentES) return;
+      unlockBanetSpeech();
+      logs.textContent = "";
+      setScanning(true);
+      startScanVisuals();
+      startTimer();
+
+      currentES = new EventSource("/scan");
+      currentES.onmessage = (e) => {
+        const p = JSON.parse(e.data);
+        if (p.type === "start") currentScanId = p.id;
+        else if (p.type === "log") appendLog(p.msg);
+        else if (p.type === "device") playBeep();
+        else if (p.type === "result") {
+          appendLog(`result: ${p.key}`);
+          appendChat("ai", p.sentence);
+          fetch("/api/security").then(r => r.ok ? r.json() : null).then(report => {
+            if (!report) return;
+            const c = report.severity_counts || {};
+            appendChat("ai", `SECURITY ASSESSMENT: ${report.finding_count} finding(s) — Critical ${c.critical||0}, High ${c.high||0}, Medium ${c.medium||0}, Low ${c.low||0}, Info ${c.info||0}. Ask "security report" for evidence and remediation.`);
+          }).catch(() => {});
+        } else if (p.type === "cancelled") {
+          appendLog("scan cancelled");
+          appendChat("ai", "Scan stopped.");
+          setScanning(false); stopScanVisuals(); stopTimer();
+        } else if (p.type === "error") {
+          appendLog("locked");
+          setScanning(false); stopScanVisuals(); stopTimer();
+        } else if (p.type === "done") {
+          currentES.close();
+          currentES = null; currentScanId = null;
+          setScanning(false); stopScanVisuals(); stopTimer();
+          appendLog(`scan finished in ${timerEl.textContent}`);
+          sfxDone.volume = 0.6; sfxDone.currentTime = 0;
+          sfxDone.play().catch(() => {});
+        }
+      };
+      currentES.onerror = () => {
+        if (currentES) currentES.close();
+        currentES = null; currentScanId = null;
+        setScanning(false); stopScanVisuals(); stopTimer();
+        appendChat("ai", "connection error while scanning. Check that DANET WIZ is running and the certificate is accepted.");
+      };
+    }
+
+    function stopScan() {
+      if (!currentScanId) return;
+      fetch("/cancel", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({id: currentScanId}),
+      }).catch(() => {});
+      appendLog("stop requested");
+    }
+
+    scanBtn.addEventListener("click", startScan);
+    stopBtn.addEventListener("click", stopScan);
+
+    function setChatBusy(on) {
+      chatInFlight = on;
+      sendBtn.textContent = on ? "STOP" : "SEND";
+      sendBtn.classList.toggle("busy", on);
+      chatInput.disabled = on;
+      micBtn.disabled = on;
+    }
+
+    async function sendQuestion(q) {
+      appendChat("user", q);
+      const aiLine = appendChat("ai", "...");
+      chatAbort = new AbortController();
+      setChatBusy(true);
+      try {
+        const r = await fetch("/chat", {
+          method: "POST",
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({q}),
+          signal: chatAbort.signal,
+        });
+        const j = await r.json();
+        aiLine.textContent = j.reply;
+        speakBanet(j.reply);
+        if (j.action === "scan") startScan();
+        if (j.action === "prepare_command" && j.approval_token) {
+          const decision = await openCommandApproval(j.command, j.approval_token);
+          if (decision.approved) {
+            const runLine = appendChat("ai", "Executing approved command…");
+            showToast("Command approved. Executing on the DANET host…", "info", 2600);
+            try {
+              const cr = await fetch("/api/commands/execute", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({token:decision.token,command:decision.command})});
+              const result = await cr.json();
+              const exitLabel = result.executed ? `COMMAND ${result.ok ? "COMPLETED" : "FAILED"} · EXIT ${result.returncode}` : `COMMAND NOT EXECUTED · EXIT ${result.returncode ?? "—"}`;
+              runLine.textContent = `${exitLabel}\n$ ${result.command || decision.command}\n\n${result.output || result.error || "No output returned."}${result.message ? "\n\n"+result.message : ""}`;
+              showToast(result.ok ? `Command completed successfully (exit ${result.returncode}).` : (result.executed ? `Command failed with exit ${result.returncode}.` : (result.error || "Command was not executed.")), result.ok ? "success" : "error", 5600);
+              speakBanet(runLine.textContent);
+            } catch (commandError) { runLine.textContent = `Command request failed: ${commandError.message}`; showToast(commandError.message,"error"); }
+          } else {
+            appendChat("ai", "Command cancelled. Nothing was executed.");
+            showToast("Command cancelled. Nothing was executed.", "info");
+          }
+        }
+      } catch (err) {
+        if (err.name === "AbortError") aiLine.textContent = "(stopped)";
+        else aiLine.textContent = "connection error. Check DANET WIZ is running and the certificate is accepted.";
+      } finally {
+        chatAbort = null;
+        setChatBusy(false);
+        chatLog.scrollTop = chatLog.scrollHeight;
+      }
+    }
+
+    chatForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (chatInFlight) { if (chatAbort) chatAbort.abort(); return; }
+      const q = chatInput.value.trim();
+      if (!q) return;
+      unlockBanetSpeech();
+      chatInput.value = "";
+      sendQuestion(q);
+    });
+
+    let recognition = null;
+    micBtn.addEventListener("click", () => {
+      if (chatInFlight) return;
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SR) { showToast("Voice input requires Chrome or Edge.", "error"); return; }
+      recognition = new SR();
+      recognition.lang = "en-US";
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onresult = (e) => sendQuestion(e.results[0][0].transcript);
+      recognition.onerror = (e) => { chatInput.placeholder = `voice error: ${e.error}`; };
+      recognition.onend = () => { micBtn.textContent = "🎤"; };
+      micBtn.textContent = "…";
+      recognition.start();
+    });
+
+    window.addEventListener("load", () => {
+      appendChat("ai", "Hello. I am DANET WIZ. I can diagnose your network and assess exposed services on the connected lab subnet. Say 'start scanning' to begin.");
+    });
+    window.addEventListener("load", () => chatInput.focus({preventScroll:true}), {once:true});
+    document.addEventListener("keydown", event => {
+      if (event.ctrlKey || event.altKey || event.metaKey || event.key.length !== 1) return;
+      const target = event.target;
+      if (target && (target.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(target.tagName))) return;
+      if (!chatInput.disabled) {
+        chatInput.focus({preventScroll:true});
+        chatInput.value += event.key;
+        event.preventDefault();
+      }
+    });
+  </script>
+</body>
+</html>

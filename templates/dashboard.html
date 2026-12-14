@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DANET WIZ // Command Centre</title><link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}"></head>
+<body>
+<div class="shell">
+ <aside class="sidebar"><a class="brand" href="/dashboard"><img src="{{ url_for('static', filename='logo.png') }}"><span>DANET WIZ<small>NETWORK INTELLIGENCE</small></span></a>
+  <div class="side-label">COMMAND</div><nav><a class="active" href="#overview" data-view="overview">◈ <span>Overview</span></a><a href="#topology" data-view="topology">⌘ <span>Network topology</span></a><a href="#security" data-view="security">⬡ <span>Security posture</span></a><a href="#alerts" data-view="alerts">◉ <span>Live alert centre</span><b id="alertBadge">0</b></a><a href="#investigations" data-view="investigations">⌁ <span>Investigations</span></a></nav>
+  <div class="side-label mod-label">MODULES</div><nav class="mod-nav"><a href="#discovery" data-view="discovery">01 <span>Network discovery</span></a><a href="#traffic" data-view="traffic">02 <span>Traffic intelligence</span></a><a href="#threats" data-view="threats">03 <span>Threat detection</span></a><a href="#pulse" data-view="pulse">04 <span>Network pulse</span></a><a href="#infra" data-view="infra">05 <span>Infrastructure</span></a><a href="#diagnostics" data-view="diagnostics">06 <span>Diagnostics</span></a><a href="#forensics" data-view="forensics">07 <span>Forensics</span></a><a href="#devices" data-view="devices">08 <span>Device intelligence</span></a><a href="#analyst" data-view="analyst">09 <span>AI analyst</span></a></nav>
+  <div class="side-label mod-label">SYSTEM</div><nav class="mod-nav"><a href="#settings" data-view="settings">⚙ <span>Settings · AI provider</span></a></nav>
+  <div class="side-bottom"><div class="connection"><i></i><span>LOCAL SENSOR</span><b>CONNECTED</b></div><a href="/" title="Open DANET chat">DANET CHAT ↗</a><small>DANET WIZ <span id="version">1.1.0</span> · LAB BUILD</small></div>
+ </aside>
+ <main class="main">
+  <header class="topbar"><div><div class="eyebrow">NETWORK OPERATIONS / <span id="currentSection">OVERVIEW</span></div><h1>Command centre<span class="live-dot"></span></h1></div><div class="top-actions"><span class="last-scan">LAST SCAN <b id="lastScan">NO DATA</b></span><a class="btn ghost chat-launch" href="/" title="Open DANET conversation">◉ DANET CHAT</a><button class="btn ghost" id="refreshBtn">↻ Refresh</button><button class="btn primary" id="scanBtn">＋ Run network scan</button></div></header>
+  <div class="content">
+   <section class="view active" id="view-overview">
+    <div class="command-layout">
+     <article class="card command-topology">
+      <div class="card-head"><div><span class="eyebrow">LIVE ASSET GRAPH / LAYER 2–3</span><h3>Network topology</h3></div><span class="pill" id="lanMapCount">0 DEVICES</span></div>
+      <div class="lan-map-meta"><span id="lanMapSubnet">SUBNET NOT DISCOVERED</span><span>GATEWAY-CENTRIC VIEW</span></div>
+      <div id="miniTopologyCanvas" class="topology-canvas mini-topology"><div class="empty">Run discovery to map devices on the local network.</div></div>
+     </article>
+     <article class="card command-risk">
+      <div class="card-head"><div><span class="eyebrow">SECURITY POSTURE</span><h3>Risk index</h3></div><span class="pill" id="healthPill">NO DATA</span></div>
+      <div class="risk-dial" id="riskDial"><div><strong id="riskScore">—</strong><small>/ 100</small></div></div>
+      <div class="risk-caption" id="riskLabel">Awaiting assessment</div>
+      <div class="severity-total"><strong id="findingTotal">0</strong><span>security observations</span></div>
+      <div class="severity-stack"><i id="sevCritical"></i><i id="sevHigh"></i><i id="sevMedium"></i><i id="sevLow"></i><i id="sevInfo"></i></div>
+      <div class="severity-legend">
+       <span><i class="dot red"></i>Critical <b id="countCritical">0</b></span><span><i class="dot orange"></i>High <b id="countHigh">0</b></span>
+       <span><i class="dot yellow"></i>Medium <b id="countMedium">0</b></span><span><i class="dot blue"></i>Low <b id="countLow">0</b></span>
+       <span><i class="dot gray"></i>Info <b id="countInfo">0</b></span>
+      </div>
+     </article>
+     <article class="card command-severity">
+      <div class="card-head"><div><span class="eyebrow">THREAT DISTRIBUTION</span><h3>Severity telemetry</h3></div><a href="#security" data-view="security">DETAILS ↗</a></div>
+      <div class="threat-bars">
+       <div><label>CRITICAL <b id="criticalCount">0</b></label><i><b id="criticalBar"></b></i></div>
+       <div><label>HIGH <b id="highCount">0</b></label><i><b id="highBar"></b></i></div>
+       <div><label>MEDIUM <b id="mediumCount">0</b></label><i><b id="mediumBar"></b></i></div>
+       <div><label>LOW <b id="lowCount">0</b></label><i><b id="lowBar"></b></i></div>
+      </div>
+      <div class="command-stat-row"><div><small>DEVICES ONLINE</small><strong id="deviceCount">—</strong></div><div><small>OPEN ALERTS</small><strong id="openAlerts">0</strong></div><div><small>NEW DEVICE EVENTS</small><strong id="newDevices">0</strong></div></div>
+     </article>
+     <article class="card command-telemetry">
+      <div class="card-head"><div><span class="eyebrow">NETWORK TELEMETRY</span><h3>Connectivity & latency</h3></div><span class="pill" id="scope">SCOPE UNKNOWN</span></div>
+      <div class="health-grid"><div><small>GATEWAY</small><strong id="gatewayPing">—</strong><span>latency</span></div><div><small>INTERNET</small><strong id="internetPing">—</strong><span>latency</span></div><div><small>DNS RESOLVER</small><strong id="dnsPing">—</strong><span>response</span></div></div>
+      <div class="chart-wrap"><div class="chart-title">HISTORICAL BASELINE <span>RECENT SCANS</span></div><div class="bars" id="latencyChart"><div class="empty-chart">Historical data appears after multiple scans.</div></div></div>
+     </article>
+     <article class="card command-events">
+      <div class="card-head"><div><span class="eyebrow">CORRELATED ACTIVITY</span><h3>Threat & event stream</h3></div><a href="#alerts" data-view="alerts">OPEN ALERT CENTRE ↗</a></div>
+      <div id="recentEvents" class="event-list"><div class="empty">No network events recorded yet.</div></div>
+     </article>
+     <article class="card command-terminal">
+      <div class="card-head"><div><span class="eyebrow">LIVE SENSOR OUTPUT</span><h3>Operations terminal</h3></div><span class="pill">READ-ONLY STREAM</span></div>
+      <pre id="commandTerminal">DANET WIZ // SYSTEM READY
+Awaiting operator command…</pre>
+     </article>
+     <article class="card command-devices">
+      <div class="card-head"><div><span class="eyebrow">ASSET INTELLIGENCE</span><h3>Devices in focus</h3></div><a href="#devices" data-view="devices">FULL INVENTORY ↗</a></div>
+      <div id="topDevices" class="device-list"><div class="empty">Run a scan to discover assets.</div></div>
+     </article>
+    </div>
+    <div class="command-footer"><span>LAST COMPLETED SCAN <b id="lastScan">NO DATA</b></span><span id="updatedAt">AWAITING TELEMETRY</span><span id="heroStatus">DANET WIZ standing by.</span></div>
+   </section>
+   <section class="view" id="view-devices"><div class="view-title"><div><span class="eyebrow">ASSET INVENTORY / FINGERPRINTING</span><h2>Device intelligence</h2><p>Persistent profiles, observed services, identity changes and device history.</p></div><input id="deviceSearch" class="search" placeholder="Filter by IP, MAC, hostname or vendor…"></div><div class="card table-card"><div class="table-scroll"><table><thead><tr><th>DEVICE</th><th>IP ADDRESS</th><th>MAC ADDRESS</th><th>VENDOR</th><th>OS ESTIMATE</th><th>OPEN PORTS</th><th>LAST SEEN</th></tr></thead><tbody id="deviceRows"><tr><td colspan="7" class="empty">No device profiles yet.</td></tr></tbody></table></div></div><div id="deviceDetail" class="card detail-card hidden"></div></section>
+   <section class="view" id="view-topology"><div class="view-title"><div><span class="eyebrow">LAYER 2 / LAYER 3 VIEW</span><h2>Network topology</h2><p>Observed local devices connected to the discovered gateway. Links are logical, not physical cable paths.</p></div></div><div class="card topology-card"><div class="topology-legend"><span><i class="dot green"></i>Gateway</span><span><i class="dot blue"></i>Observed device</span><span><i class="dot red"></i>Critical exposure</span></div><div id="topologyCanvas" class="topology-canvas"><div class="empty">Run a network scan to map the subnet.</div></div></div></section>
+   <section class="view" id="view-security"><div class="view-title"><div><span class="eyebrow">VULNERABILITY & CONFIGURATION REVIEW</span><h2>Security posture</h2><p>Evidence-backed findings. A banner or open port is an indicator, not proof of exploitability.</p></div><a class="btn ghost" href="/api/report.pdf">↓ Export PDF report</a></div><div class="finding-list" id="findingList"><div class="card empty">No assessment available. Run a scan.</div></div>
+   <div class="card note-card exploit-card">
+    <span class="eyebrow">AUTHORIZED LAB / CONTROLLED VALIDATION</span><h3>Exploitability pre-check</h3>
+    <p>Run non-destructive checks against one IP inside DANET WIZ's detected private lab subnet. This validates reachable services and selected read-only behaviours; it does not deliver an exploit payload or modify the target.</p>
+    <div class="exploit-controls"><input id="exploitTarget" class="search" placeholder="Lab target IP, e.g. 192.168.1.20"><button class="btn primary" id="exploitRun">Run validation</button></div>
+    <pre id="exploitResult">Awaiting an authorized lab target…</pre>
+   </div>
+   <div class="card note-card exploit-card">
+    <span class="eyebrow">AUTHORIZED LAB / READ-ONLY REVIEW</span><h3>TLS &amp; HTTP security audit</h3>
+    <p>Reviews one IP inside DANET WIZ's detected private lab subnet: TLS certificate validity and protocol version, baseline HTTP security response headers, and whether a cleartext listener redirects to HTTPS. Read-only. No exploit payloads, credential attempts or target changes.</p>
+    <div class="exploit-controls"><input id="tlsTarget" class="search" placeholder="Lab target IP, e.g. 192.168.1.20"><button class="btn primary" id="tlsRun">Run TLS audit</button></div>
+    <pre id="tlsResult">Awaiting an authorized lab target…</pre>
+   </div>
+   <div class="card note-card"><b>Assessment boundaries</b><p>DANET WIZ performs non-exploitative service exposure and configuration checks. CVE correlation requires an exact product/version match in the configured local feed. Findings include confidence and remediation guidance; no exploit or credential guessing is performed.</p><button class="btn ghost" id="feedRefresh">↻ Refresh configured threat feed</button><span id="feedStatus"></span></div></section>
+   <section class="view" id="view-alerts"><div class="view-title"><div><span class="eyebrow">CORRELATED EVENTS / BASELINE DEVIATIONS</span><h2>Live alert centre</h2><p>New devices, service changes, network anomalies and security observations.</p></div><div class="alert-controls"><span id="monitorStatus" class="pill monitor-off">SENSOR STOPPED</span><button class="btn primary" id="monitorStart">▶ Start live sensor</button><button class="btn ghost" id="monitorStop" disabled>■ Stop</button><select id="alertFilter" class="search"><option value="all">All events</option><option value="open">Open only</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option></select></div></div><div class="monitor-note">PASSIVE ARP SENSOR · EVENT-DRIVEN · DOES NOT RUN FULL NETWORK SCANS · ALERTS ARE WRITTEN TO THE EVENT DATABASE</div><div id="alertList" class="alert-list"><div class="card empty">No events recorded.</div></div></section>
+   <section class="view" id="view-investigations"><div class="view-title"><div><span class="eyebrow">CASE MANAGEMENT / EVIDENCE</span><h2>Investigations</h2><p>Track findings, PCAP reviews, corrective actions and verification.</p></div><button class="btn primary" id="newInvestigation">＋ New investigation</button></div><div class="investigation-layout"><div class="card"><div class="card-head"><h3>Case history</h3></div><div id="investigationList" class="event-list"><div class="empty">No investigations yet.</div></div></div><div class="card pcap-card"><span class="eyebrow">OFFLINE PACKET ANALYSIS</span><h3>PCAP investigator</h3><p>Inspect a supplied PCAP/PCAPNG file with tshark. DANET WIZ extracts protocol hierarchy and IP conversation metadata; it does not replay or inject packets.</p><form id="pcapForm"><input type="file" id="pcapFile" accept=".pcap,.pcapng" required><button class="btn primary" type="submit">Analyze capture</button></form><pre id="pcapResult">Awaiting capture file…</pre></div></div></section>
+
+   <section class="view" id="view-discovery"><div class="view-title"><div><span class="eyebrow">MODULE 01 / NMAP + ARP-SCAN</span><h2>Network discovery</h2><p>Hosts, open ports, services and OS estimates, with a record of what appeared or went missing between scans.</p></div><button class="btn primary" id="discScan">＋ Run network scan</button></div>
+    <div class="grid2"><div class="card"><div class="card-head"><h3>Scan history</h3></div><div class="table-scroll"><table class="slim"><thead><tr><th>SCAN</th><th>TIME</th><th>DEVICES</th><th>SERVICES</th><th>NEW</th><th>MISSING</th></tr></thead><tbody id="discRows"><tr><td colspan="6" class="empty">No scans yet.</td></tr></tbody></table></div></div>
+    <div class="card"><div class="card-head"><h3>Not seen recently</h3><span class="pill">14 DAYS</span></div><div id="discStale" class="event-list"><div class="empty">Nothing stale.</div></div></div></div></section>
+
+   <section class="view" id="view-traffic"><div class="view-title"><div><span class="eyebrow">MODULE 02 / TSHARK · TCPDUMP · NTOPNG</span><h2>Traffic intelligence</h2><p>Bounded packet captures summarised into protocols, communication pairs and packet rates. Each capture is stored as a hashed pcap reference.</p></div></div>
+    <div class="card"><div class="form-row"><label>Interface<select id="trIface" class="search"></select></label><label>Seconds<input id="trSecs" class="search" type="number" min="5" max="60" value="15"></label><label>Engine<select id="trEngine" class="search"><option value="tshark">TShark</option><option value="tcpdump">tcpdump</option></select></label><label>Filter (optional)<input id="trBpf" class="search" placeholder="e.g. tcp port 443"></label><button class="btn primary" id="trRun">● Capture</button></div><div class="monitor-note" id="trNote">Capture needs privileges (dumpcap capability, wireshark group, or passwordless sudo for the capture tool). Operator machine only.</div></div>
+    <div class="grid2"><div class="card"><div class="card-head"><h3 id="trTitle">Latest capture</h3><span class="pill" id="trMeta">NO DATA</span></div><div id="trSummary"><div class="empty">Run a capture to see protocols and conversations.</div></div></div>
+    <div><div class="card"><div class="card-head"><h3>ntopng</h3><span class="pill" id="ntopPill">UNKNOWN</span></div><div id="ntopBody" class="empty">Checking…</div></div><div class="card" style="margin-top:14px"><div class="card-head"><h3>Recent captures</h3></div><div id="trList" class="event-list"><div class="empty">None yet.</div></div></div></div></div></section>
+
+   <section class="view" id="view-threats"><div class="view-title"><div><span class="eyebrow">MODULE 03 / SURICATA · ZEEK</span><h2>Threat detection</h2><p>Signature alerts from Suricata and notices from Zeek, correlated with known devices. Alerts are indicators, not proof of compromise.</p></div><button class="btn ghost" id="thIngest">↻ Ingest logs now</button></div>
+    <div class="grid2"><div class="card"><div class="card-head"><h3>Sensors</h3></div><div id="thStatus" class="empty">Loading…</div></div><div class="card"><div class="card-head"><h3>Analyse a stored capture offline</h3></div><div class="form-row"><label>Capture<select id="thCap" class="search"></select></label><label>Engine<select id="thTool" class="search"><option value="suricata">Suricata</option><option value="zeek">Zeek</option></select></label><button class="btn primary" id="thRun">Analyse</button></div><pre id="thOut">Offline analysis only. Nothing is replayed onto the network.</pre></div></div>
+    <div class="card table-card" style="margin-top:14px"><div class="table-scroll"><table class="slim"><thead><tr><th>TIME</th><th>SOURCE</th><th>SEVERITY</th><th>SIGNATURE</th><th>FROM → TO</th><th>DEVICE</th></tr></thead><tbody id="thRows"><tr><td colspan="6" class="empty">No alerts recorded.</td></tr></tbody></table></div></div>
+    <div class="card" style="margin-top:14px"><div class="card-head"><h3>Zeek protocol logs</h3></div><div id="thZeek" class="empty">Zeek logs not found.</div></div></section>
+
+   <section class="view" id="view-pulse"><div class="view-title"><div><span class="eyebrow">MODULE 04 / ICMP + TCP CHECKS</span><h2>Network pulse</h2><p>Availability of registered devices. A device is declared down after 3 failed checks; recovery and flapping are raised as events.</p></div><div class="alert-controls"><span id="pulseState" class="pill monitor-off">STOPPED</span><button class="btn primary" id="pulseStart">▶ Start</button><button class="btn ghost" id="pulseStop">■ Stop</button></div></div>
+    <div class="card"><div class="form-row"><label>Name<input id="puName" class="search" placeholder="Core switch"></label><label>IP address<input id="puHost" class="search" placeholder="192.168.1.1"></label><label>Check<select id="puMethod" class="search"><option value="icmp">ICMP ping</option><option value="tcp">TCP connect</option></select></label><label>Port<input id="puPort" class="search" type="number" placeholder="443"></label><label>Every (s)<input id="puInt" class="search" type="number" value="30" min="10"></label><button class="btn primary" id="puAdd">＋ Register</button></div></div>
+    <div class="card table-card" style="margin-top:14px"><div class="table-scroll"><table class="slim"><thead><tr><th>DEVICE</th><th>CHECK</th><th>STATUS</th><th>UPTIME 24H</th><th>LATENCY</th><th>TREND</th><th></th></tr></thead><tbody id="puRows"><tr><td colspan="7" class="empty">No devices registered.</td></tr></tbody></table></div></div></section>
+
+   <section class="view" id="view-infra"><div class="view-title"><div><span class="eyebrow">MODULE 05 / SNMP v1 · v2c · v3</span><h2>Infrastructure intelligence</h2><p>Uptime, interface state and bandwidth for routers, switches and servers. Read-only SNMP polling; rates appear from the second poll.</p></div></div>
+    <div class="card"><div class="form-row"><label>Name<input id="snName" class="search" placeholder="Edge router"></label><label>IP address<input id="snHost" class="search" placeholder="192.168.1.1"></label><label>Version<select id="snVer" class="search"><option value="2c">v2c</option><option value="1">v1</option><option value="3">v3</option></select></label><label id="snCommWrap">Community<input id="snComm" class="search" type="password" autocomplete="off"></label><button class="btn primary" id="snAdd">＋ Add device</button></div>
+     <div class="form-row hidden" id="snV3"><label>User<input id="snUser" class="search"></label><label>Level<select id="snLevel" class="search"><option>authPriv</option><option>authNoPriv</option><option>noAuthNoPriv</option></select></label><label>Auth<select id="snAProto" class="search"><option>SHA</option><option>MD5</option><option>SHA-256</option></select></label><label>Auth passphrase<input id="snAPass" class="search" type="password"></label><label>Privacy<select id="snPProto" class="search"><option>AES</option><option>DES</option></select></label><label>Privacy passphrase<input id="snPPass" class="search" type="password"></label></div>
+     <div class="monitor-note">Credentials are stored locally on the operator machine and never shown again. Operator machine only.</div></div>
+    <div id="snList" style="margin-top:14px;display:grid;gap:14px"><div class="card empty">No SNMP devices added.</div></div></section>
+
+   <section class="view" id="view-diagnostics"><div class="view-title"><div><span class="eyebrow">MODULE 06 / MTR</span><h2>Network diagnostics</h2><p>Hop-by-hop latency and loss to any host, with plain-language reading that separates real loss from router rate-limiting.</p></div></div>
+    <div class="card"><div class="form-row"><label>Target (IP or hostname)<input id="mtTarget" class="search" placeholder="8.8.8.8"></label><label>Cycles<input id="mtCycles" class="search" type="number" min="3" max="30" value="10"></label><button class="btn primary" id="mtRun">▶ Trace route</button></div></div>
+    <div class="grid2" style="margin-top:14px"><div class="card table-card"><div class="table-scroll"><table class="slim"><thead><tr><th>HOP</th><th>HOST</th><th>LOSS</th><th>SENT</th><th>LAST</th><th>AVG</th><th>BEST</th><th>WORST</th><th>σ</th></tr></thead><tbody id="mtRows"><tr><td colspan="9" class="empty">Run a trace.</td></tr></tbody></table></div></div>
+    <div><div class="card"><div class="card-head"><h3>Reading</h3></div><div id="mtFind" class="empty">—</div></div><div class="card" style="margin-top:14px"><div class="card-head"><h3>Recent runs</h3></div><div id="mtRuns" class="event-list"><div class="empty">None yet.</div></div></div></div></div></section>
+
+   <section class="view" id="view-forensics"><div class="view-title"><div><span class="eyebrow">MODULE 07 / EVIDENCE · TIMELINE</span><h2>Network forensics</h2><p>Hashed packet-capture references, protocol logs, notes and a merged event timeline per device or case.</p></div><div class="alert-controls"><select id="foCase" class="search"><option value="">All cases</option></select><input id="foIp" class="search" placeholder="Filter timeline by IP"><button class="btn ghost" id="foLoad">↻ Load</button></div></div>
+    <div class="grid2"><div class="card"><div class="card-head"><h3>Evidence register</h3></div><div class="form-row"><label>Title<input id="foTitle" class="search" placeholder="Capture from lab switch"></label><label>Attach capture<select id="foCap" class="search"><option value="">Note only</option></select></label><button class="btn primary" id="foAdd">＋ Add</button></div><div id="foEvidence" class="event-list"><div class="empty">No evidence recorded.</div></div>
+     <div class="form-row" style="margin-top:14px"><button class="btn ghost" id="foBundle">↓ Export case bundle</button><button class="btn ghost" id="foSummary">✦ AI case summary</button></div><pre id="foSumOut" class="hidden"></pre></div>
+    <div class="card"><div class="card-head"><h3>Timeline</h3><span class="pill" id="foCount">0</span></div><div id="foTimeline" class="event-list"><div class="empty">No activity.</div></div></div></div></section>
+
+   <section class="view" id="view-analyst"><div class="view-title"><div><span class="eyebrow">MODULE 09 / AI NETWORK ANALYST</span><h2>AI network analyst</h2><p>Ask questions about your actual collected data. Answers cite the module they came from and say when data is missing. <b id="anProv"></b></p></div></div>
+    <div class="card"><div id="anLog" class="chat-log"><div class="empty">Try: “Which devices were unreachable today?” · “Any alerts involving 192.168.1.20?” · “Is there packet loss on my route to the internet?”</div></div><div class="form-row"><input id="anQ" class="search" style="flex:1;min-width:260px" placeholder="Ask about your network…"><button class="btn primary" id="anAsk">Ask</button></div></div></section>
+
+   <section class="view" id="view-settings"><div class="view-title"><div><span class="eyebrow">SYSTEM / AI PROVIDERS</span><h2>Settings</h2><p>Choose which AI service powers DANET chat, diagnosis phrasing and the AI analyst. Keys stay on this machine and are never sent back to the browser.</p></div><label class="fallback-toggle"><input type="checkbox" id="aiFallback"> Fall back to other configured providers if the active one fails</label></div>
+    <div id="aiCards" class="prov-grid"><div class="card empty">Loading…</div></div>
+    <div class="card" style="margin-top:14px"><div class="card-head"><h3>Installed tools</h3></div><div id="toolList" class="tool-grid"></div></div></section>
+   <footer> DANET WIZ INTELLIGENCE ENGINE <span>·</span> LOCAL-FIRST <span>·</span> EVIDENCE OVER ASSUMPTION <span id="updatedAt"></span></footer>
+  </div>
+ </main>
+</div>
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script><script src="{{ url_for('static', filename='modules.js') }}"></script></body></html>

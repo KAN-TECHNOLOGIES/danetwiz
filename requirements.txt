@@ -1,0 +1,5 @@
+Flask>=3.0,<4
+
+scapy>=2.5
+reportlab>=4.0
+# pywebview is optional, see run-desktop.sh

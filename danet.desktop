@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=DANET WIZ
+Comment=Network intelligence and defensive security assistant
+Exec=bash -c 'cd "$(dirname "%k")" && ./run-desktop.sh'
+Icon=utilities-terminal
+Terminal=false
+Categories=Network;Security;
