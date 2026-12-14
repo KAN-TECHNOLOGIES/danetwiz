@@ -1,1 +1,0 @@
-# Nmap 7.991 scan initiated Sat Nov 14 09:37:06 2026 as: /usr/lib/nmap/nmap --privileged -sS -oN scan_results.txt 192.168.1.0/24
