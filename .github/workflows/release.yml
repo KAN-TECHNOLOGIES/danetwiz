@@ -1,32 +1,36 @@
-name: Build and release executables
+
+name: DANET WIZ Release
 
 on:
   push:
-    tags: ["v*"]
+    tags:
+      - "v*"
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: write
 
 jobs:
   test:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-22.04, experimental: false }
-          # Windows runs the same suite; informational until it has been green for a few releases.
-          - { os: windows-latest, experimental: true }
-    runs-on: ${{ matrix.os }}
-    continue-on-error: ${{ matrix.experimental }}
+    runs-on: ubuntu-22.04
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: pip install flask reportlab certifi pytest
-      - run: python -m pytest tests -q
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pytest
+
+      - name: Run tests
+        run: python -m pytest tests -q
 
   build:
     needs: test
@@ -37,27 +41,48 @@ jobs:
           - os: ubuntu-22.04
             asset: danet-linux-x86_64
             exe: dist/danet
+
           - os: windows-latest
             asset: danet-windows-x86_64.exe
             exe: dist/danet.exe
+
     runs-on: ${{ matrix.os }}
+
     steps:
       - uses: actions/checkout@v4
+
       - uses: actions/setup-python@v5
-        with: { python-version: "3.12" }
-      - run: python -m pip install --upgrade pip flask reportlab certifi pyinstaller
-      - run: python build_exe.py
-      - run: python smoke_test_exe.py ${{ matrix.exe }}
-      - name: Name the asset
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt pyinstaller
+
+      - name: Build executable
+        run: python build_exe.py
+
+      - name: Smoke test
+        run: python smoke_test_exe.py "${{ matrix.exe }}"
+
+      - name: Prepare release asset
         shell: bash
         run: |
           cp "${{ matrix.exe }}" "${{ matrix.asset }}"
-          if [ "$RUNNER_OS" != "Windows" ]; then chmod +x "${{ matrix.asset }}"; fi
-      - name: Checksum
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            chmod +x "${{ matrix.asset }}"
+          fi
+
+      - name: Generate checksum
         shell: bash
         run: |
-          if command -v sha256sum >/dev/null; then sha256sum "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
-          else certutil -hashfile "${{ matrix.asset }}" SHA256 > "${{ matrix.asset }}.sha256"; fi
+          if command -v sha256sum >/dev/null 2>&1; then
+            sha256sum "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
+          else
+            certutil -hashfile "${{ matrix.asset }}" SHA256 > "${{ matrix.asset }}.sha256"
+          fi
+
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.asset }}
@@ -69,14 +94,28 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-22.04
+
     steps:
       - uses: actions/checkout@v4
+
+      - name: Verify release version
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          test "$VERSION" = "$(cat VERSION)"
+
       - uses: actions/download-artifact@v4
-        with: { path: artifacts, merge-multiple: true }
-      - name: Restore executable permission
-        run: chmod +x artifacts/danet-linux-x86_64
-      - uses: softprops/action-gh-release@v2
         with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Restore Linux executable permission
+        run: chmod +x artifacts/danet-linux-x86_64
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: DANET WIZ ${{ github.ref_name }}
           files: artifacts/*
           body_path: RELEASE_NOTES.md
           generate_release_notes: true

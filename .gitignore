@@ -1,20 +1,33 @@
-.venv/
-__pycache__/
-*.pyc
-.DS_Store
-*.log
-certs/
 
-# API keys and captured evidence
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# Build artifacts
+build/
+dist/
+*.spec
+.venv-build/
+
+# Local data and evidence
 data/ai_settings.json
 data/captures/
 data/forensics/
-.env
-
-# build output and local data
-build/
-dist/
-.venv-build/
-*.spec
 data/*.sqlite3
 data/*activation*.json
+
+# Logs and certificates
+*.log
+certs/
+
+# Operating systems
+.DS_Store
+Thumbs.db
