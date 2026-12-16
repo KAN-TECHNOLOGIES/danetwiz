@@ -254,7 +254,7 @@ def analyst_ask():
     except ValueError as exc:
         return _err(exc)
     except Exception as exc:
-        return jsonify({"ok": False, "error": f"AI request failed ({type(exc).__name__}). Check Settings → AI provider."}), 503
+        return jsonify({"ok": False, "error": f"AI request failed: {ai_providers.last_error() or type(exc).__name__}. Check Settings → AI provider."}), 503
     hist += [{"role": "user", "content": q}, {"role": "assistant", "content": res["answer"]}]
     del hist[:-12]
     return jsonify({"ok": True, **res})
@@ -267,7 +267,7 @@ def analyst_summary(ident):
     except ValueError as exc:
         return _err(exc, 404)
     except Exception as exc:
-        return jsonify({"ok": False, "error": f"AI request failed ({type(exc).__name__})."}), 503
+        return jsonify({"ok": False, "error": f"AI request failed: {ai_providers.last_error() or type(exc).__name__}."}), 503
 
 
 def _ingest_loop():

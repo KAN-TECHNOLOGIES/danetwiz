@@ -6,7 +6,7 @@
 
 **Local-first network diagnostics, asset intelligence and defensive-security assistant.**
 
-Version 1.1.1 · Linux · Windows · Python 3.10+
+Version 1.1.2 · Linux · Windows · Python 3.10+
 
 </div>
 
@@ -185,8 +185,9 @@ Packaged executables read `.env` from their data folder (see [Where data is stor
 | `DANET_WIZ_PORT` | `5000` | HTTP port. |
 | `DANET_HOST` | `0.0.0.0` (`127.0.0.1` for the desktop launcher and executables) | Bind address. |
 | `DANET_HOME` | per-user folder | Writable data folder for packaged builds. |
-| `GROQ_API_KEY`, `GROQ_MODEL` | model `openai/gpt-oss-120b` | Groq provider. |
+| `GROQ_API_KEY`, `GROQ_MODEL` | model `openai/gpt-oss-120b` | Groq provider. `*_MODEL` is optional for every provider; leave it unset to follow DANET's current default. |
 | `NVIDIA_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY` | empty | Other AI providers. |
+| `DANET_AI_TIMEOUT` | `60` | Seconds to wait for an AI provider (reasoning models can be slow). |
 | `DANET_ENABLE_COMMAND_EXECUTION` | `false` | Opt in to confirmed command execution. |
 | `DANET_COMMAND_CLIENTS` | `127.0.0.1,::1` | Client IPs allowed to run commands and edit provider keys. |
 | `BANET_EXTRA_CIDRS` | empty | Extra private CIDR ranges to treat as in scope. |
@@ -206,6 +207,20 @@ Supported: **Groq, NVIDIA NIM, OpenRouter, OpenAI and Google Gemini**.
 2. Paste a key, press **Test**, then **Use this provider**.
 3. Edit model names per provider if you wish.
 4. Optionally enable fallback so another configured provider is tried if the active one fails.
+
+Default models (December 2026):
+
+| Provider | Default model | Notes |
+|----------|---------------|-------|
+| Groq | `openai/gpt-oss-120b` | Reasoning model; DANET asks for low reasoning effort. |
+| NVIDIA NIM | `nvidia/nemotron-3-super-120b-a12b` | Replaces the retired `meta/llama-3.3-70b-instruct` endpoint. |
+| OpenRouter | `openai/gpt-6-luna` | Replaces `openai/gpt-4o-mini`. |
+| OpenAI | `gpt-6-luna` | Replaces `gpt-4o-mini` (shutdown announced for 14 Jan 2027). |
+| Google Gemini | `gemini-3.5-flash-lite` | Replaces `gemini-2.5-flash`, which Google retired (HTTP 404 "no longer available"). |
+
+Model IDs change quickly, so DANET is built to survive it. Retired IDs saved by older versions are mapped to their replacement automatically, the settings screen no longer pins the default model, and if a provider answers "model not found" DANET reads that provider's `/models` list, switches to a model that exists and tells you on the **Test** button. Leave the Model field empty unless you need a specific model.
+
+Reasoning models (gpt-oss, Gemini 3.x, GPT-6, Nemotron 3) spend part of the output budget on hidden thinking. DANET adds headroom to the token budget, requests low reasoning effort, and retries with a larger budget before reporting an empty answer. When every attempt fails, the real reason from each provider is shown, not a generic message.
 
 Keys are stored in `data/ai_settings.json` (mode 0600), never sent back to the browser, and can only be changed from machines listed in `DANET_COMMAND_CLIENTS`. An existing `GROQ_API_KEY` in `.env` keeps working. Prompts and collected network data go to whichever provider is active.
 
@@ -303,12 +318,12 @@ To cut a release:
 
 ```bash
 git add -A
-git commit -m "release 1.1.1"
-git tag v1.1.1
-git push origin main v1.1.1
+git commit -m "release 1.1.2"
+git tag v1.1.2
+git push origin main v1.1.2
 ```
 
-Keep the `VERSION` file in step with the tag.
+Keep the `VERSION` file in step with the tag, and update `RELEASE_NOTES.md` (the workflow publishes it as the release description). The version shown in the app, `/health` and the CI smoke test all come from `VERSION`.
 
 ### Using a downloaded executable
 
@@ -418,7 +433,7 @@ pip install pytest flask reportlab
 python -m pytest tests -q
 ```
 
-The suite (59 tests) covers the scanner, scope rules, device intelligence, security assessment, TLS audit, exploit lab, AI providers, module logic, scan persistence and regressions. Live scanning depends on the host's installed tools, permissions and real LAN, so it is exercised manually with `./banet-full-test.sh`.
+The suite (84 tests) covers the scanner, scope rules, device intelligence, security assessment, TLS audit, exploit lab, AI providers, module logic, scan persistence and regressions. Live scanning depends on the host's installed tools, permissions and real LAN, so it is exercised manually with `./banet-full-test.sh`.
 
 ## Project layout
 
@@ -476,6 +491,11 @@ DANET/
 | Live sensor reports `PermissionError` | Run `./setup-live-sensor.sh`, restart with `./run.sh`. Executables built without `--with-scapy` do not include the sensor. |
 | A module shows "unavailable" | Its external tool is not installed; install it from [Requirements](#requirements). |
 | Chat says no AI provider | Add a key in **Settings → AI provider** or `.env`. |
+| HTTP 404 "model … is no longer available" | The provider retired that model. Clear the Model field (1.1.2 also repairs this itself) or pick a current one. |
+| Test button / chat returns an empty response | Usually a reasoning model that ran out of tokens. Fixed in 1.1.2; if it still happens, the message now names the provider and finish reason. Try a non-reasoning model or raise `DANET_AI_TIMEOUT`. |
+| "TLS certificate verification failed" | Check the system clock, antivirus "HTTPS scanning" and any corporate proxy. Set `SSL_CERT_FILE` to your organisation's CA bundle if needed. `danet --selftest-tls` shows how many CA certificates were loaded. |
+| `HTTP 401/403` from a provider | The key was rejected: re-paste it (Windows: avoid trailing spaces/quotes). |
+| `HTTP 429` from a provider | Rate limit or quota; wait, check billing, or enable fallback. |
 | Windows SmartScreen warning | The executable is unsigned: **More info → Run anyway**. |
 | Port already in use | Pass `--port N` or set `DANET_WIZ_PORT`. |
 

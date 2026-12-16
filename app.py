@@ -20,7 +20,7 @@ from paths import home_dir, data_dir, resource_dir
 def _load_local_env():
     env_file = home_dir() / ".env"
     try:
-        for raw in env_file.read_text(encoding="utf-8").splitlines():
+        for raw in env_file.read_text(encoding="utf-8-sig").splitlines():
             line = raw.strip()
             if not line or line.startswith("#") or "=" not in line:
                 continue
@@ -58,6 +58,16 @@ app.config.update(MAX_CONTENT_LENGTH=26 * 1024 * 1024)
 DB_FILE = DATA_DIR / "banet.sqlite3"
 ACTIVATION_FILE = DATA_DIR / "danet_activation.json"
 ACTIVATION_KEY_HASH = hashlib.sha256(b"DA-NET").hexdigest()
+
+
+def app_version():
+    try:
+        return (resource_dir() / "VERSION").read_text(encoding="utf-8").strip() or "1.1.2"
+    except OSError:
+        return "1.1.2"
+
+
+APP_VERSION = app_version()
 
 
 def is_activated():
@@ -230,9 +240,15 @@ def call_model(prompt, max_tokens=700):
     try:
         text, _provider = ai_providers.complete(prompt, temperature=0.2, max_tokens=max_tokens)
         return text
-    except Exception:
-        app.logger.exception("AI provider request failed (%s)", ai_providers.active_provider())
+    except Exception as exc:
+        app.logger.error("AI provider request failed (%s): %s", ai_providers.active_provider(), exc)
         return None
+
+
+def ai_failure_reason():
+    """Short, key-free reason for the last AI failure, shown to the operator."""
+    reason = ai_providers.last_error()
+    return f" Reason: {reason[:300]}" if reason else ""
 
 
 def _chat_context():
@@ -505,7 +521,7 @@ def api_execute_command():
 @app.route("/health")
 def health():
 
-    return {"ok": True, "service": "DANET WIZ", "database": DB_FILE.exists(),
+    return {"ok": True, "service": "DANET WIZ", "version": APP_VERSION, "database": DB_FILE.exists(),
             "ai_provider": ai_providers.active_provider(),
             "ai_configured": bool(ai_providers.api_key(ai_providers.active_provider())),
             "groq_configured": bool(ai_providers.api_key("groq"))}
@@ -524,7 +540,7 @@ def activate():
                 "key_hash": ACTIVATION_KEY_HASH,
                 "activated_at": datetime.now().astimezone().isoformat(),
                 "product": "DANET WIZ",
-                "version": "1.1.0"
+                "version": APP_VERSION
             }), encoding="utf-8")
             try:
                 ACTIVATION_FILE.chmod(0o600)
@@ -532,12 +548,12 @@ def activate():
                 pass
             return redirect("/dashboard")
         error = "Invalid activation key. Check the key and try again."
-    return render_template("activate.html", error=error)
+    return render_template("activate.html", error=error, version=APP_VERSION)
 
 
 @app.route("/")
 def index():
-    return render_template("index.html", model=ai_providers.active_model())
+    return render_template("index.html", model=ai_providers.active_model(), version=APP_VERSION)
 
 
 @app.route("/scan")
@@ -785,7 +801,7 @@ For other actions set tool to null and arguments to {{}}.
     if raw is None:
         reply = ("DANET WIZ could not reach the configured language-model API. "
                  "Open Settings in the command centre to check the active AI provider, its API key and model, plus internet connectivity. "
-                 "Network scanning and local assessment remain available without the AI API.")
+                 "Network scanning and local assessment remain available without the AI API." + ai_failure_reason())
         push_history(tok, "assistant", reply)
         return {"reply": reply}, 503
     try:
@@ -853,7 +869,7 @@ For other actions set tool to null and arguments to {{}}.
                 f"User request: {q}\nTool: {plan.get('tool')}\n"
                 f"Result: {json.dumps(result, ensure_ascii=False, default=str)[:16000]}"
             )
-            reply = call_model(tool_prompt, 500) or "The diagnostic ran, but DANET WIZ AI service could not summarize the result. Please try again."
+            reply = call_model(tool_prompt, 500) or "The diagnostic ran, but DANET WIZ AI service could not summarize the result." + ai_failure_reason()
         except Exception as exc:
             app.logger.exception("Requested diagnostic tool failed")
             reply = f"I couldn't complete that diagnostic operation: {type(exc).__name__}: {exc}"
@@ -881,7 +897,7 @@ def logout():
 
 @app.route("/dashboard")
 def dashboard():
-    return render_template("dashboard.html", model=ai_providers.active_model())
+    return render_template("dashboard.html", model=ai_providers.active_model(), version=APP_VERSION)
 
 @app.route("/api/integrations")
 def api_integrations():

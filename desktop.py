@@ -98,6 +98,12 @@ def main(argv=None):
     if "--version" in argv:
         print(f"DANET WIZ {version()}")
         return 0
+    if "--selftest-tls" in argv:
+        # Used by CI on the built executables: proves HTTPS to AI providers has a CA bundle to verify against.
+        import ai_providers
+        loaded = ai_providers._ssl_context().cert_store_stats().get("x509_ca", 0)
+        print(f"[danet] TLS self-test: {loaded} trusted CA certificates loaded")
+        return 0 if loaded > 0 else 1
     if hasattr(os, "geteuid") and os.geteuid() == 0:
         os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--no-sandbox")
 

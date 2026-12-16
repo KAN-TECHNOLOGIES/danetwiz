@@ -1,6 +1,9 @@
 import json
+import logging
 import os
 import ai_providers
+
+log = logging.getLogger("danet.diagnoser")
 
 
 GROQ_MODEL = os.environ.get("GROQ_MODEL", "openai/gpt-oss-120b").strip() or "openai/gpt-oss-120b"
@@ -59,7 +62,8 @@ def explain(data, conclusion):
     try:
         text, _ = ai_providers.complete(prompt, temperature=0.1, max_tokens=300)
         return text if text else conclusion
-    except Exception:
+    except Exception as exc:
+        log.warning("AI phrasing unavailable, using the rule-engine sentence: %s", exc)
         return conclusion
 
 

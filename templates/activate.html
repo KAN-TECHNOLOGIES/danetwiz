@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Activate DANET WIZ 1.1.0</title>
+<title>Activate DANET WIZ {{ version }}</title>
 <style>:root{color-scheme:dark;--yellow:#e7c52b;--line:#3b3218}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 0%,#28220b,#050505 58%);color:#f1efdf;font:14px ui-monospace,monospace}
 main{width:min(430px,calc(100% - 32px));padding:34px;border:1px solid var(--line);background:#0c0c09;box-shadow:0 20px 70px #000;border-radius:8px}
@@ -20,7 +20,7 @@ footer{text-align:center;color:#665d37;font-size:9px;letter-spacing:1px;margin-t
 <body><main>
 <div class="mark">DW</div>
 <h1>DANET WIZ</h1>
-<p>VERSION 1.0.0<br>LOCAL INSTALLATION ACTIVATION<br>Enter your activation key to initialise this installation. This is not an account login.</p>
+<p>VERSION {{ version }}<br>LOCAL INSTALLATION ACTIVATION<br>Enter your activation key to initialise this installation. This is not an account login.</p>
 <form method="post">
 <label for="activation_key">ACTIVATION KEY</label>
 <input id="activation_key" name="activation_key" type="password" placeholder="ENTER KEY" autocomplete="off" autofocus required>

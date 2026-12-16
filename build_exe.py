@@ -16,7 +16,8 @@ def main():
     cmd = [sys.executable, "-m", "PyInstaller", "--noconfirm", "--onefile", "--name", "danet", "--console",
            "--add-data", f"templates{SEP}templates", "--add-data", f"static{SEP}static",
            "--add-data", f"data{os.sep}vulnerability_feed.json{SEP}data",
-           "--add-data", f"VERSION{SEP}.", "--add-data", f".env.example{SEP}."]
+           "--add-data", f"VERSION{SEP}.", "--add-data", f".env.example{SEP}.",
+           "--collect-data", "certifi"]
     for mod in ("tkinter", "PyQt5", "PyQt6", "PySide6", "numpy", "pandas", "matplotlib", "webview"):
         cmd += ["--exclude-module", mod]
     cmd += (["--collect-submodules", "scapy.layers", "--hidden-import", "scapy.all"] if with_scapy

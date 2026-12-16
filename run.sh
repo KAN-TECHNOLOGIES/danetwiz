@@ -21,7 +21,7 @@ KALI_IP=$(hostname -I | awk '{print $1}')
 PORT="${DANET_WIZ_PORT:-${BANET_PORT:-5000}}"
 echo "[danet-wiz] http://${KALI_IP}:${PORT}"
 echo "[danet-wiz] command centre: http://${KALI_IP}:${PORT}/dashboard"
-echo "[danet-wiz] DANET WIZ 1.1.0 · local LAN mode. Keep this service on your trusted lab network."
+echo "[danet-wiz] DANET WIZ $(cat VERSION 2>/dev/null || echo 1.1.2) · local LAN mode. Keep this service on your trusted lab network."
 PYTHON_BIN="./.venv/bin/python"
 if [ -x ./.venv/bin/danet-python ] && command -v getcap >/dev/null 2>&1; then
   if getcap "$(readlink -f ./.venv/bin/danet-python)" 2>/dev/null | grep -q 'cap_net_raw'; then
