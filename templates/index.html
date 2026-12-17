@@ -1,10 +1,10 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="{{ prefs.theme }}" data-text="{{ prefs.text }}" data-voice="{{ prefs.voice }}">
 <head>
   <meta charset="utf-8">
   <title>DANET WIZ {{ version }} - Network Intelligence</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-</head>
+<link rel="stylesheet" href="{{ url_for('static', filename='themes.css') }}"></head>
 <body>
   <header class="topbar">
     <div class="brand">
@@ -12,7 +12,7 @@
       DANET WIZ
       <span class="sub">NETWORK INTELLIGENCE</span>
     </div>
-    <div style="display:flex;align-items:center;gap:14px"><a href="/dashboard" style="color:#e7c52b;text-decoration:none;font-size:11px;letter-spacing:2px">COMMAND CENTRE ↗</a><div class="timer" id="timer">00:00.000</div></div>
+    <div style="display:flex;align-items:center;gap:14px"><a href="/dashboard" style="color:var(--accent);text-decoration:none;font-size:11px;letter-spacing:2px">COMMAND CENTRE ↗</a><button type="button" class="top-btn" id="openSettings">Settings</button><div class="timer" id="timer">00:00.000</div></div>
   </header>
 
   <main class="grid">
@@ -30,8 +30,11 @@
     </section>
 
     <section class="panel chat">
-      <div class="panel-head"><span>ask danet wiz</span><span class="voice-status" id="voiceStatus" aria-live="polite">VOICE INITIALISING</span></div>
-      <div id="chatLog" class="chat-log"></div>
+      <div class="panel-head"><span>ask danet wiz</span><button type="button" class="top-btn" id="toggleLog">Scan log</button><span class="voice-status" id="voiceStatus" aria-live="polite">VOICE INITIALISING</span></div>
+      <div class="chat-body">
+        <nav class="convs" aria-label="Conversations"><button type="button" class="top-btn" id="newChat">+ New conversation</button><div id="convList"></div></nav>
+        <div id="chatLog" class="chat-log"></div>
+      </div>
       <form id="chatForm" class="chat-form">
         <button type="button" id="micBtn" title="Voice input">🎤</button>
         <input id="chatInput" autocomplete="off"
@@ -173,7 +176,7 @@
     }
 
     function speakBanet(text) {
-      if (!text || text === "..." || !voiceSupported) return;
+      if (document.documentElement.dataset.voice !== "on" || !text || text === "..." || !voiceSupported) return;
       const clean = String(text)
         .replace(/```[\s\S]*?```/g, " code omitted ")
         .replace(/https?:\/\/\S+/g, " link ")
@@ -205,13 +208,14 @@
       logs.scrollTop = logs.scrollHeight;
     }
 
-    function appendChat(role, text) {
+    function appendChat(role, text, restored) {
+      chatLog.querySelector(".chat-empty")?.remove();
       const line = document.createElement("div");
       line.className = "msg " + role;
       line.textContent = text;
       chatLog.appendChild(line);
       chatLog.scrollTop = chatLog.scrollHeight;
-      if (role === "ai" && text !== "...") speakBanet(text);
+      if (role === "ai" && text !== "..." && !restored) speakBanet(text);
       return line;
     }
 
@@ -278,6 +282,7 @@
         else if (p.type === "result") {
           appendLog(`result: ${p.key}`);
           appendChat("ai", p.sentence);
+          saveMessage(p.sentence);
           fetch("/api/security").then(r => r.ok ? r.json() : null).then(report => {
             if (!report) return;
             const c = report.severity_counts || {};
@@ -337,12 +342,13 @@
         const r = await fetch("/chat", {
           method: "POST",
           headers: {"Content-Type": "application/json"},
-          body: JSON.stringify({q}),
+          body: JSON.stringify({q, conversation_id: await ensureConversation()}),
           signal: chatAbort.signal,
         });
         const j = await r.json();
         aiLine.textContent = j.reply;
         speakBanet(j.reply);
+        refreshList();
         if (j.action === "scan") startScan();
         if (j.action === "prepare_command" && j.approval_token) {
           const decision = await openCommandApproval(j.command, j.approval_token);
@@ -356,9 +362,11 @@
               runLine.textContent = `${exitLabel}\n$ ${result.command || decision.command}\n\n${result.output || result.error || "No output returned."}${result.message ? "\n\n"+result.message : ""}`;
               showToast(result.ok ? `Command completed successfully (exit ${result.returncode}).` : (result.executed ? `Command failed with exit ${result.returncode}.` : (result.error || "Command was not executed.")), result.ok ? "success" : "error", 5600);
               speakBanet(runLine.textContent);
+              saveMessage(runLine.textContent);
             } catch (commandError) { runLine.textContent = `Command request failed: ${commandError.message}`; showToast(commandError.message,"error"); }
           } else {
             appendChat("ai", "Command cancelled. Nothing was executed.");
+            saveMessage("Command cancelled. Nothing was executed.");
             showToast("Command cancelled. Nothing was executed.", "info");
           }
         }
@@ -413,5 +421,8 @@
       }
     });
   </script>
+{% include "_settings.html" %}
+  <script>window.stopVoice = () => { window.speechSynthesis?.cancel(); speechQueue = []; speechActive = false; document.getElementById("danetSpeaker")?.classList.remove("speaking"); };</script>
+  <script src="{{ url_for('static', filename='chat.js') }}"></script>
 </body>
 </html>

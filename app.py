@@ -6,6 +6,7 @@ import ipaddress
 import threading
 import queue
 import sqlite3
+import chatstore
 import hashlib
 import secrets
 import shutil
@@ -164,7 +165,6 @@ CANCELLED = set()
 LOCK = threading.Lock()
 HISTORY_MAX = 100
 
-CHAT_HISTORY = {}
 
 
 PENDING_COMMANDS = {}
@@ -198,14 +198,11 @@ def sanitize_for_llm(data):
 
 
 def get_history(tok):
-    return CHAT_HISTORY.setdefault(tok, [])
+    return chatstore.history(DB_FILE, tok, 10)
 
 
 def push_history(tok, role, content):
-    h = get_history(tok)
-    h.append({"role": role, "content": content})
-    if len(h) > 10:
-        h.pop(0)
+    chatstore.add(DB_FILE, tok, role, content)
 
 
 def history_text(tok, n=6):
@@ -707,6 +704,41 @@ def boltscan_route():
         return {"error": str(exc)}, 403
 
 
+@app.context_processor
+def ui_context():
+    return {"prefs": chatstore.prefs(DB_FILE), "themes": chatstore.THEMES}
+
+
+@app.route("/api/settings", methods=["POST"])
+def api_settings():
+    chatstore.save_prefs(DB_FILE, req_json())
+    return jsonify(chatstore.prefs(DB_FILE))
+
+
+@app.route("/api/conversations", methods=["GET", "POST"])
+def api_conversations():
+    if request.method == "POST":
+        if not request.is_json:
+            abort(415)
+        return jsonify({"id": chatstore.ensure(DB_FILE, client_key())})
+    return jsonify(chatstore.listing(DB_FILE, client_key()))
+
+
+@app.route("/api/conversations/<cid>", methods=["GET", "POST", "DELETE"])
+def api_conversation(cid):
+    if not chatstore.owns(DB_FILE, client_key(), cid):
+        abort(404)
+    if request.method == "DELETE":
+        chatstore.delete(DB_FILE, client_key(), cid)
+    elif request.method == "POST":
+        content = str(req_json().get("content") or "")[:20000]
+        if content:
+            chatstore.add(DB_FILE, cid, "assistant", content)
+    else:
+        return jsonify(chatstore.history(DB_FILE, cid))
+    return jsonify({"ok": True})
+
+
 @app.route("/chat", methods=["POST"])
 def chat():
     body = request.get_json(silent=True) or {}
@@ -714,7 +746,7 @@ def chat():
     if not q:
         return {"reply": "Please enter a question or instruction."}, 400
 
-    tok = client_key()
+    tok = chatstore.ensure(DB_FILE, client_key(), body.get("conversation_id"))
     push_history(tok, "user", q)
 
 

@@ -1,0 +1,14 @@
+<dialog id="settings" class="settings">
+  <h2>Settings</h2>
+  <fieldset><legend>Colour theme</legend>
+    {% for t in themes %}<label data-swatch="{{ t }}"><input type="radio" name="theme" value="{{ t }}" {% if prefs.theme == t %}checked{% endif %}> {{ t|capitalize }}</label>{% endfor %}
+  </fieldset>
+  <fieldset><legend>Chat text size</legend>
+    {% for s in ["small", "medium", "large"] %}<label><input type="radio" name="text" value="{{ s }}" {% if prefs.text == s %}checked{% endif %}> {{ s|capitalize }}</label>{% endfor %}
+  </fieldset>
+  <fieldset><legend>Voice</legend>
+    <label><input type="checkbox" name="voice" {% if prefs.voice == "on" %}checked{% endif %}> Read replies aloud</label>
+  </fieldset>
+  <form method="dialog"><button>Done</button></form>
+</dialog>
+<script src="{{ url_for('static', filename='settings.js') }}"></script>

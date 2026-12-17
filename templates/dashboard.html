@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DANET WIZ // Command Centre</title><link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}"></head>
+<html lang="en" data-theme="{{ prefs.theme }}" data-text="{{ prefs.text }}" data-voice="{{ prefs.voice }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DANET WIZ // Command Centre</title><link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}"><link rel="stylesheet" href="{{ url_for('static', filename='themes.css') }}"></head>
 <body>
 <div class="shell">
  <aside class="sidebar"><a class="brand" href="/dashboard"><img src="{{ url_for('static', filename='logo.png') }}"><span>DANET WIZ<small>NETWORK INTELLIGENCE</small></span></a>
